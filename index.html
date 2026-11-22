@@ -2385,14 +2385,20 @@ function sendHomeMeeting(e){
 
 // HERO MARKETS BACKGROUND
 // Draws the home hero's backdrop on a canvas: a slowly scrolling grid and drifting price lines, with volume bars under the
-// leading (bright green) one. It pauses while the hero is off-screen or the tab is hidden, and shows a single still frame
-// for visitors who prefer reduced motion.
+// leading (bright green) one. Every so often, at a random moment, a volatility spike hits: the lines lurch and turn jumpy
+// and the volume bars surge, then everything calms down over a few seconds. It pauses while the hero is off-screen or the tab is
+// hidden, and shows a single still frame for visitors who prefer reduced motion.
 (function(){
   const el=document.getElementById('hero-markets');
   if(!el||!el.getContext)return;
   const ctx=el.getContext('2d');
   const reduce=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const STEP=7,SPEED=24; // px between chart points, px scrolled per second
+  // Volatility spikes. Timing in seconds: until the first one, between later ones (each picked at random within its range),
+  // and how long one takes to fade. A spike shoves each line toward the far side of its band (kick: the bigger, the further
+  // it travels), adds to its swing (vol) and point-to-point noise (jit), in the same units as SPECS, and makes the volume
+  // bars taller (bars: 1.2 = 120% taller) and brighter
+  const SPIKE={first:[3,6],gap:[12,25],fade:3.5,kick:.1,vol:.03,jit:.08,bars:1.2};
   // One entry per price line: its vertical band (top/bot as a share of the hero height), stroke, parallax speed and random-walk settings
   const SPECS=[
     {top:.50,bot:.80,width:2,par:1,vol:.013,rev:.010,jit:.007,lead:true},
@@ -2400,6 +2406,7 @@ function sendHomeMeeting(e){
     {top:.60,bot:.92,width:1,par:.8,vol:.012,rev:.009,alpha:.22,rgb:'156,163,175'}
   ];
   let w=0,h=0,dpr=1,lines=null,seed=0,time=0,scroll=0,last=0,offscreen=false;
+  let heat=0,nextSpike=-1,spikes=0; // current spike strength (0 = calm, 1 = full), when the next one hits, how many so far
 
   // Seeded random numbers, so the chart starts out the same on every visit
   function rand(){
@@ -2413,21 +2420,23 @@ function sendHomeMeeting(e){
     while(u===0)u=rand();
     return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rand());
   }
+  function between(r){return r[0]+(r[1]-r[0])*rand();}
   // Next value of a mean-reverting random walk, kept between 0.05 and 0.95
   function walk(L,v){
-    L.vel=.86*L.vel+L.vol*gauss()+L.rev*(.5-v);
+    L.vel=.86*L.vel+(L.vol+SPIKE.vol*heat)*gauss()+L.rev*(.5-v);
     let nv=v+L.vel;
     if(nv<.05){nv=.05;L.vel=Math.abs(L.vel)*.4;}
     if(nv>.95){nv=.95;L.vel=-Math.abs(L.vel)*.4;}
     return nv;
   }
-  function jitter(L,v){return Math.min(.98,Math.max(.02,v+L.jit*gauss()));}
+  function jitter(L,v){return Math.min(.98,Math.max(.02,v+(L.jit+SPIKE.jit*heat)*gauss()));}
   function build(n){
     seed=20150703;
+    heat=0; // the chart's history is always calm, even when it is rebuilt mid-spike (the window got wider)
     lines=SPECS.map(spec=>{
-      const L=Object.assign({vel:0,off:0,pts:[],bars:[],jit:.005,lead:false},spec);
+      const L=Object.assign({vel:0,off:0,pts:[],bars:[],hot:[],jit:.005,lead:false},spec);
       let v=.35+.3*rand();
-      for(let i=0;i<n;i++){v=walk(L,v);L.pts.push(jitter(L,v));L.bars.push(.2+.8*rand());}
+      for(let i=0;i<n;i++){v=walk(L,v);L.pts.push(jitter(L,v));L.bars.push(.2+.8*rand());L.hot.push(0);}
       L.raw=v;L.nextRaw=walk(L,v);L.nextV=jitter(L,L.nextRaw);
       return L;
     });
@@ -2448,6 +2457,15 @@ function sendHomeMeeting(e){
     const need=Math.ceil(w/STEP)+6;
     if(!lines||lines[0].pts.length<need)build(need);
     time+=dt;scroll+=SPEED*dt;
+    // A spike hits at a random moment, then fades out
+    if(nextSpike<0)nextSpike=time+between(SPIKE.first);
+    if(time>=nextSpike){
+      heat=spikes++?.6+.4*rand():1; // the first one, which most visitors see, is always full strength
+      nextSpike=time+between(SPIKE.gap);
+      // Shove each line toward the far side of its band, so it makes a big move without running into the edge
+      for(const L of lines)L.vel+=((L.nextRaw>.5?.05:.95)-L.nextRaw)*SPIKE.kick*heat;
+    }
+    heat*=Math.exp(-dt/SPIKE.fade);
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,w,h);
     grid();
@@ -2473,6 +2491,7 @@ function sendHomeMeeting(e){
       L.off-=STEP;
       L.pts.shift();L.pts.push(L.nextV);
       L.bars.shift();L.bars.push(.2+.8*rand());
+      L.hot.shift();L.hot.push(heat); // spike strength when this point was added
       L.raw=L.nextRaw;L.nextRaw=walk(L,L.raw);L.nextV=jitter(L,L.nextRaw);
     }
     const n=L.pts.length;
@@ -2505,9 +2524,9 @@ function sendHomeMeeting(e){
     const bw=Math.max(2,STEP*.55),vh=h*.1;
     for(let j=1;j<xy.length-1;j++){
       const i=xy[j][2];
-      const up=i>0&&L.pts[i]>=L.pts[i-1];
-      ctx.fillStyle=up?'rgba(74,222,128,0.14)':'rgba(156,163,175,0.10)';
-      const bh=vh*L.bars[i];
+      const up=i>0&&L.pts[i]>=L.pts[i-1],k=L.hot[i];
+      ctx.fillStyle=up?'rgba(74,222,128,'+(.14+.16*k).toFixed(3)+')':'rgba(156,163,175,'+(.10+.12*k).toFixed(3)+')';
+      const bh=vh*L.bars[i]*(1+SPIKE.bars*k);
       ctx.fillRect(xy[j][0]-bw/2,h-bh,bw,bh);
     }
     const area=new Path2D(path);
