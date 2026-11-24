@@ -3,6 +3,11 @@
 ## Goal
 Redesign the website for **Marketprog Asset Management Zrt.** (mpi.fund), a regulated Hungarian fund manager based in Budapest. The current live site at https://mpi.fund is cluttered and hard to navigate. The goal is a clean, minimal, modern single-page site with interactive charts and real company data.
 
+## Local Preview
+The site is previewed at **http://localhost:8000**. A SessionStart hook (in `.claude/settings.local.json`) runs [.claude/hooks/start-preview.sh](.claude/hooks/start-preview.sh) each time a session starts or resumes. The script starts `python3 -m http.server 8000 --bind 127.0.0.1` if nothing is on port 8000 yet, then opens the URL in the browser.
+
+If the preview isn't running mid-session, run `sh .claude/hooks/start-preview.sh`. Don't start a second server if one is already listening (`lsof -nP -iTCP:8000 -sTCP:LISTEN`).
+
 ## Current State
 The site is functional as a single HTML file with client-side routing. It uses Tailwind CSS (CDN), Chart.js, and Inter font. No build tools or Node.js required — just open in a browser.
 
