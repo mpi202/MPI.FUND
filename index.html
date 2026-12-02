@@ -43,9 +43,13 @@
     .rotate-words span{grid-area:1/1;opacity:0;transform:translateY(100%);transition:opacity .5s ease,transform .5s ease}
     .rotate-words span.active{opacity:1;transform:translateY(0)}
     .rotate-words span.exit{opacity:0;transform:translateY(-100%)}
-    /* Distribution hero: shade over the neon sign photo that keeps the copy readable (on phones clear at the top so the green marks show fully, dark behind the copy below them; on wide screens darker behind the copy on the left, clear on the right so "fund" and the green marks show fully). The photo is img/mpi-fund-neon-original.jpg with the empty strip at the bottom cropped off and 10 px of its dark top band added above, so the green marks are not tight against the top */
-    .dist-shade{background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 42%,rgba(0,0,0,.72) 56%,rgba(0,0,0,.78) 100%)}
-    @media (min-width:768px){.dist-shade{background:linear-gradient(90deg,rgba(0,0,0,.74) 0%,rgba(0,0,0,.62) 38%,rgba(0,0,0,.3) 60%,rgba(0,0,0,0) 76%)}}
+    /* Distribution hero: black band with the copy on the left and the neon sign photo pinned to the right at the band's height, its left edge fading into the black (phones: the photo as a full-width strip on top, the copy on black below it). The photo keeps its shape so the whole sign shows; only when the photo would take more than its share of the width (tablets) is its left side cropped, never "fund" or the green marks. The photo is img/mpi-fund-neon-original.jpg with the empty strip at the bottom cropped off and 10 px of its dark top band added above */
+    .dist-photo{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(180deg,#000 85%,transparent);mask-image:linear-gradient(180deg,#000 85%,transparent)}
+    @media (min-width:768px){
+      .dist-hero{min-height:clamp(220px,20vw,320px)}
+      .dist-photo{position:absolute;top:0;right:0;height:100%;width:auto;max-width:58%;object-fit:cover;object-position:right center;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28%);mask-image:linear-gradient(90deg,transparent 0,#000 28%)}
+    }
+    @media (min-width:1024px){.dist-photo{max-width:64%}}
     #mobile-menu a{position:relative;overflow:hidden;display:inline-block}
     #mobile-menu a::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(34,197,94,.12),transparent);transition:none}
     @media (hover:hover) and (pointer:fine){#mobile-menu a:hover::after{left:100%;transition:left .5s ease}}
@@ -1246,15 +1250,13 @@ function showCustomCategory(slug){
 <!-- ===================== DISTRIBUTION ===================== -->
 <div id="page-distribution" class="page fade-in">
   <!-- Hero: mpi.fund neon sign photo (lazy: loads only when the Distribution page is opened) -->
-  <!-- On wide screens the hero is at least as tall as the photo's shape needs (1536×526, about 34.3% of the width), so the whole sign fits, green marks included; any crop comes off the bottom strip, never the top -->
-  <section class="bg-neutral-950 relative overflow-hidden min-h-[45vh] md:min-h-[max(45vh,34.3vw)] flex items-end md:items-center">
-    <img src="img/mpi-fund-neon.jpg" alt="" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover object-right-top md:object-top" />
-    <div class="dist-shade absolute inset-0" aria-hidden="true"></div>
-    <!-- phones: copy sits below the green marks, never over them -->
-    <div class="relative mx-auto max-w-6xl px-6 pt-48 pb-10 md:py-24 w-full">
+  <!-- Black band, copy on the left, photo on the right at the band's height (see .dist-hero / .dist-photo); phones: photo strip on top, copy below -->
+  <section class="dist-hero bg-black relative overflow-hidden md:flex md:items-center">
+    <img src="img/mpi-fund-neon.jpg" alt="" width="1536" height="526" loading="lazy" decoding="async" class="dist-photo" />
+    <div class="relative mx-auto max-w-6xl px-6 pt-4 pb-10 md:py-10 w-full">
       <p class="text-xs font-medium uppercase tracking-widest text-accent-400" data-i18n="dist.label">Distribution</p>
       <h1 class="mt-3 text-3xl font-bold tracking-tight md:text-4xl text-white" data-i18n="dist.title">How to invest with us.</h1>
-      <p class="mt-4 max-w-xl text-white/60" data-i18n="dist.desc">Customer service, distribution partners, settlement details, and account information.</p>
+      <p class="mt-4 max-w-xl md:max-w-xs lg:max-w-sm text-white/60" data-i18n="dist.desc">Customer service, distribution partners, settlement details, and account information.</p>
     </div>
   </section>
 
